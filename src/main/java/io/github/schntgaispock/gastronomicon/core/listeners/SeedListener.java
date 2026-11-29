@@ -32,7 +32,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 
 public class SeedListener implements Listener {
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onCropGrow(@Nonnull BlockGrowEvent e) {
         switch (e.getNewState().getType()) {
             case SUGAR_CANE, CACTUS:
@@ -67,7 +67,7 @@ public class SeedListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onVineGrow(BlockSpreadEvent e) {
         switch (e.getNewState().getType()) {
             case VINE:
