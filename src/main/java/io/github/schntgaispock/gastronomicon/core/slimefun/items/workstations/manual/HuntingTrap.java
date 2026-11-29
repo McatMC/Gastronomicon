@@ -69,13 +69,9 @@ public abstract class HuntingTrap extends SimpleSlimefunItem<BlockUseHandler> {
         });
 
         addItemHandler(new BlockTicker() {
-            
-            private boolean active = true;
 
             @Override
             public void tick(Block b, SlimefunItem item, Config config) {
-                if (!active) return;
-
                 if (triggeredTraps.containsKey(b.getLocation())) {
                     if (triggeredTraps.get(b.getLocation())) {
                         b.getWorld().spawnParticle(
@@ -89,13 +85,16 @@ public abstract class HuntingTrap extends SimpleSlimefunItem<BlockUseHandler> {
                             true);
                     }
                 } else {
-                    active = startCatch(b.getLocation());
+                    // 旧代码把结果写进所有捕兽夹共用的 active 字段，一个夹子不能捕猎就让同类全部停摆；
+                    // startCatch 会在 triggeredTraps 里记下该位置，不能捕猎的夹子之后也不会每 tick 重试
+                    startCatch(b.getLocation());
                 }
             }
 
             @Override
             public boolean isSynchronized() {
-                return false;
+                // 需要访问方块、生成粒子并与主线程的放置/破坏/右键处理共享 triggeredTraps，必须在主线程运行
+                return true;
             }
 
         });
@@ -139,6 +138,11 @@ public abstract class HuntingTrap extends SimpleSlimefunItem<BlockUseHandler> {
     }
 
     private void dropCatch(Location l) {
-        l.getWorld().dropItemNaturally(l, getCatch(l));
+        final ItemStack caught = getCatch(l);
+        if (caught == null || caught.getType().isAir()) {
+            // 群系被改成不支持的群系时没有捕获物
+            return;
+        }
+        l.getWorld().dropItemNaturally(l, caught);
     }
 }

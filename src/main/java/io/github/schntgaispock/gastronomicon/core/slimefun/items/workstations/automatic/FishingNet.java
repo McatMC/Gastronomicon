@@ -84,7 +84,8 @@ public class FishingNet extends SlimefunItem implements InventoryBlock, MachineP
 
             @Override
             public boolean isSynchronized() {
-                return false;
+                // 会读方块数据、改菜单物品、写 Slimefun 方块数据，异步执行与玩家点击菜单存在竞态，改为主线程
+                return true;
             }
         });
 
