@@ -237,7 +237,7 @@ public class GastroCommandExecutor implements CommandExecutor {
                 Gastronomicon.sendMessage(player, "未知模式!");
                 return false;
         }
-        playerData.save();
+        Gastronomicon.getInstance().savePlayerDataAsync();
         return true;
     }
 

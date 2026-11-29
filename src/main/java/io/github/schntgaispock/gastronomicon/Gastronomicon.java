@@ -27,6 +27,13 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 
 @Getter
@@ -108,6 +115,9 @@ public class Gastronomicon extends AbstractAddon {
         playerData = new AddonConfig("player.yml");
         customFood = new AddonConfig("custom-food.yml");
 
+        // 熟练度平时只改内存，原来只在关服时写盘，崩服会丢失。每 5 分钟在主线程序列化、异步写文件。
+        scheduleSyncRepeatingTask(this::savePlayerDataAsync, PLAYER_DATA_SAVE_INTERVAL, PLAYER_DATA_SAVE_INTERVAL);
+
         TreeStructure.loadTrees();
     }
 
@@ -115,7 +125,39 @@ public class Gastronomicon extends AbstractAddon {
     public void disable() {
         instance = null;
         if (getPlayerData() != null) {
-            getPlayerData().save();
+            writePlayerData(getPlayerData().saveToString(), playerDataVersion.incrementAndGet());
+        }
+    }
+
+    private static final long PLAYER_DATA_SAVE_INTERVAL = 20L * 60 * 5;
+    private final AtomicLong playerDataVersion = new AtomicLong();
+    private long writtenPlayerDataVersion = 0;
+
+    public void savePlayerDataAsync() {
+        if (playerData == null) return;
+        final String data = playerData.saveToString();
+        final long version = playerDataVersion.incrementAndGet();
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> writePlayerData(data, version));
+    }
+
+    /**
+     * 写 player.yml：先写临时文件再替换，避免写到一半崩服留下损坏的文件；
+     * 带版本号，较旧的快照不会覆盖较新的（关服时的同步保存与仍在进行的异步保存）。
+     */
+    private synchronized void writePlayerData(String data, long version) {
+        if (version <= writtenPlayerDataVersion) return;
+        final File file = new File(getDataFolder(), "player.yml");
+        final File tmp = new File(getDataFolder(), "player.yml.tmp");
+        try {
+            Files.writeString(tmp.toPath(), data, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            writtenPlayerDataVersion = version;
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "保存 player.yml 失败", e);
         }
     }
 
