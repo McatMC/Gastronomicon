@@ -2,14 +2,11 @@ package io.github.schntgaispock.gastronomicon.core.slimefun.items.workstations.a
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.annotation.Nonnull;
 
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -66,7 +63,6 @@ public class ElectricKitchen extends AContainer {
     protected static final int OUTPUT_BORDER = 41;
     protected static final int ANDROID_SLOT = 15;
     protected static final int STATUS_SLOT = 53;
-    private static Map<Location, Pair<Integer, Counter<Integer>>> lastInputHashAndRecipe = new HashMap<>();
 
     private final EnergyNetComponentType energyComponentType = EnergyNetComponentType.CONSUMER;
     private final String machineIdentifier = "GN_ELECTRIC_KITCHEN";
@@ -151,7 +147,6 @@ public class ElectricKitchen extends AContainer {
                 }
 
                 getMachineProcessor().endOperation(b);
-                lastInputHashAndRecipe.remove(b.getLocation());
             }
 
         };
@@ -209,44 +204,25 @@ public class ElectricKitchen extends AContainer {
 
         final GastroRecipe recipe = gastroFood.getGastroRecipe();
 
-        int hash = 1;
-        for (int slot : getInputSlots()) {
-            hash = hash * 31 + ItemUtil.hashIgnoreAmount(menu.getItemInSlot(slot));
-        }
+        // 不使用缓存：每次开工都按「当前机器人」的配方重新匹配，并按格子里的实际数量校验。
+        // 旧实现以输入格哈希（忽略数量、不含机器人）为键缓存匹配结果，换机器人或原料数量变少后仍复用旧结果，可刷物品。
+        final Counter<Integer> found = new Counter<>();
+        for (RecipeComponent<?> component : recipe.getInputs().getAll()) {
+            if (component == RecipeComponent.EMPTY) continue;
 
-        final Pair<Integer, Counter<Integer>> hashRecipePair;
-        if (lastInputHashAndRecipe.containsKey(menu.getLocation())) {
-            hashRecipePair = lastInputHashAndRecipe.get(menu.getLocation());
-        } else {
-            hashRecipePair = new Pair<Integer, Counter<Integer>>(0, null);
-            lastInputHashAndRecipe.put(menu.getLocation(), hashRecipePair);
-        }
-
-        final Counter<Integer> found;
-        if (hashRecipePair.first() == hash) {
-            found = hashRecipePair.second();
-        } else {
-            found = new Counter<>();
-            for (RecipeComponent<?> component : recipe.getInputs().getAll()) {
-                if (component == RecipeComponent.EMPTY) continue;
-
-                boolean matched = false;
-                for (int slot : getInputSlots()) {
-                    final ItemStack input = menu.getItemInSlot(slot);
-                    if (component.matches(input) && input.getAmount() > found.get(slot)) {
-                        matched = true;
-                        found.add(slot);
-                        break;
-                    }
-                }
-                if (!matched) {
-                    menu.replaceExistingItem(STATUS_SLOT, GastroStacks.MENU_INCORRECT_RECIPE);
-                    return null;
+            boolean matched = false;
+            for (int slot : getInputSlots()) {
+                final ItemStack input = menu.getItemInSlot(slot);
+                if (component.matches(input) && input.getAmount() > found.get(slot)) {
+                    matched = true;
+                    found.add(slot);
+                    break;
                 }
             }
-
-            hashRecipePair.first(hash);
-            hashRecipePair.second(found);
+            if (!matched) {
+                menu.replaceExistingItem(STATUS_SLOT, GastroStacks.MENU_INCORRECT_RECIPE);
+                return null;
+            }
         }
 
         final ArrayList<ItemStack> inputs = new ArrayList<>();
