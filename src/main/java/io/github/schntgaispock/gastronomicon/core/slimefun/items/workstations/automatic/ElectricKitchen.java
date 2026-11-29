@@ -14,6 +14,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
+import io.github.mooy1.infinitylib.machines.MenuBlock;
 import io.github.schntgaispock.gastronomicon.api.recipes.GastroRecipe;
 import io.github.schntgaispock.gastronomicon.api.recipes.components.RecipeComponent;
 import io.github.schntgaispock.gastronomicon.core.slimefun.GastroGroups;
@@ -25,6 +26,7 @@ import io.github.schntgaispock.gastronomicon.util.item.GastroKeys;
 import io.github.schntgaispock.gastronomicon.util.item.ItemUtil;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
+import io.github.thebusybiscuit.slimefun4.api.items.virtual.VirtualItemHandler.InventoryContext;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
@@ -146,6 +148,16 @@ public class ElectricKitchen extends AContainer {
                     inv.dropItems(b.getLocation(), ANDROID_SLOT);
                 }
 
+                // 加工中被拆除：原料在开工时已扣除，成品还没产出，退还已扣的原料
+                final CraftingOperation operation = getMachineProcessor().getOperation(b);
+                if (operation != null) {
+                    for (ItemStack ingredient : operation.getIngredients()) {
+                        if (ingredient != null && !ingredient.getType().isAir()) {
+                            b.getWorld().dropItemNaturally(b.getLocation(), ingredient.clone());
+                        }
+                    }
+                }
+
                 getMachineProcessor().endOperation(b);
             }
 
@@ -229,15 +241,26 @@ public class ElectricKitchen extends AContainer {
         final ArrayList<ItemStack> outputs = new ArrayList<>();
         outputs.add(recipe.getOutputs()[0]);
 
+        // 先算出全部产物（成品 + 返还的空容器），确认输出格放得下再扣料；否则完工时 pushItem 放不下的部分会被丢弃
+        for (final var pair : found.entries()) {
+            if (pair.first() == null) continue;
+            ItemUtil.getEmptyContainer(menu.getItemInSlot(pair.first()).getType()).ifPresent(mat -> {
+                outputs.add(new ItemStack(mat));
+            });
+        }
+        if (!Slimefun.getItemStackService().fitAll(menu.toInventory(), outputs.toArray(ItemStack[]::new),
+            InventoryContext.MACHINE_OUTPUT, getOutputSlots())) {
+            menu.replaceExistingItem(STATUS_SLOT, MenuBlock.NO_ROOM_ITEM);
+            return null;
+        }
+
         for (final var pair : found.entries()) {
             if (pair.first() == null) continue;
 
             final ItemStack input = menu.getItemInSlot(pair.first());
             final ItemStack clone = input.asQuantity(pair.second());
             inputs.add(clone);
-            ItemUtil.consumeItem(input, pair.second(), true).ifPresent(mat -> {
-                outputs.add(new ItemStack(mat));
-            });
+            ItemUtil.consumeItem(input, pair.second(), true);
         }
 
         final MachineRecipe newRecipe = new MachineRecipe(60 / getSpeed(), inputs.toArray(ItemStack[]::new), outputs.toArray(ItemStack[]::new));

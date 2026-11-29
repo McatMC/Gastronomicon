@@ -85,6 +85,17 @@ public class ItemUtil {
     }
 
     /**
+     * consumeItem(item, amount, true) 消耗该材质时会返还的空容器（与 consumeItem 的判定一致）
+     */
+    public static Optional<Material> getEmptyContainer(@Nonnull Material type) {
+        return switch (type) {
+            case POTION, DRAGON_BREATH, HONEY_BOTTLE -> Optional.of(Material.GLASS_BOTTLE);
+            case WATER_BUCKET, LAVA_BUCKET, MILK_BUCKET -> Optional.of(Material.BUCKET);
+            default -> Optional.empty();
+        };
+    }
+
+    /**
      * Copied from Slimefun's ItemUtils, this version returns the empty container
      * version of the item instead of replacing it
      * 
@@ -95,19 +106,10 @@ public class ItemUtil {
     public static Optional<Material> consumeItem(@Nonnull ItemStack item, int amount, boolean replaceConsumables) {
         if (item.getType() != Material.AIR && item.getAmount() > 0) {
             if (replaceConsumables) {
-                switch (item.getType()) {
-                    case POTION:
-                    case DRAGON_BREATH:
-                    case HONEY_BOTTLE:
-                        item.setAmount(0);
-                        return Optional.of(Material.GLASS_BOTTLE);
-                    case WATER_BUCKET:
-                    case LAVA_BUCKET:
-                    case MILK_BUCKET:
-                        item.setAmount(0);
-                        return Optional.of(Material.BUCKET);
-                    default:
-                        break;
+                final Optional<Material> container = getEmptyContainer(item.getType());
+                if (container.isPresent()) {
+                    item.setAmount(0);
+                    return container;
                 }
             }
 
