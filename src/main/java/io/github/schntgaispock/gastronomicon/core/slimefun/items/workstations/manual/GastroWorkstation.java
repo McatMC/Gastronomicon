@@ -94,6 +94,7 @@ public abstract class GastroWorkstation extends MenuBlock {
         final Location l = menu.getLocation();
         menu.dropItems(l, getToolSlots());
         menu.dropItems(l, getContainerSlots());
+        lastInputHashAndRecipe.remove(l);
     }
 
     protected void onSuccessfulCraft(Block b) {}
@@ -133,7 +134,8 @@ public abstract class GastroWorkstation extends MenuBlock {
                 return i == null ? null : i.asOne();
             }).toList();
 
-            int hash = 1;
+            // 机器 ID 也并入哈希：原地换成另一种厨具时不能复用上一种厨具的配方
+            int hash = getId().hashCode();
 
             // Get the hashes, and check against last crafted recipe
             hash = hash * 31 + Arrays.hashCode(ingredients);
@@ -210,8 +212,8 @@ public abstract class GastroWorkstation extends MenuBlock {
             });
             for (final int containerSlot : getContainerSlots()) {
                 final ItemStack i = menu.getItemInSlot(containerSlot);
-                if (i != null && hashRecipePair.second() != null
-                    && hashRecipePair.second().getInputs().getContainer().matches(i)) {
+                // 用本次实际使用的配方判断容器（旧代码用缓存里的旧配方，首次制作时为 null，容器不扣）
+                if (i != null && recipe.getInputs().getContainer().matches(i)) {
                     i.subtract();
                     break;
                 }
