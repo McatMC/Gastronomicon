@@ -2,11 +2,9 @@ package io.github.schntgaispock.gastronomicon.core.slimefun.items.workstations.m
 
 import java.util.Arrays;
 
-import javax.annotation.Nonnull;
-
-import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -23,8 +21,6 @@ import io.github.schntgaispock.gastronomicon.util.item.GastroKeys;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
-import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
-import io.github.thebusybiscuit.slimefun4.implementation.handlers.SimpleBlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.utils.ChatUtils;
 import lombok.Getter;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
@@ -52,22 +48,11 @@ public class ChefAndroidTrainer extends MenuBlock {
         super(GastroGroups.BASIC_MACHINES, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
     }
 
-    @Nonnull
-    protected BlockBreakHandler onBlockBreak() {
-        return new SimpleBlockBreakHandler() {
-
-            @Override
-            public void onBlockBreak(Block b) {
-                BlockMenu inv = StorageCacheUtils.getMenu(b.getLocation());
-
-                if (inv != null) {
-                    inv.dropItems(b.getLocation(), getInputSlots());
-                    inv.dropItems(b.getLocation(), getOutputSlots());
-                    inv.dropItems(b.getLocation(), FOOD_SLOT);
-                }
-            }
-
-        };
+    // 原来写的 onBlockBreak() 在 InfinityLib MenuBlock 里不存在（死代码），中间食物格的物品在破坏时丢失
+    @Override
+    protected void onBreak(BlockBreakEvent e, BlockMenu menu) {
+        super.onBreak(e, menu);
+        menu.dropItems(menu.getLocation(), FOOD_SLOT);
     }
 
     @Override
@@ -88,6 +73,12 @@ public class ChefAndroidTrainer extends MenuBlock {
             final ItemStack input = menu.getItemInSlot(getInputSlots()[0]);
             if (input == null || input.getAmount() <= 0 || input.getType() == Material.AIR)
                 return false;
+            // 只能训练厨师机器人（旧代码对任意物品都会写入食物标记，电力厨房也只看这个标记）
+            final SlimefunItem inputItem = SlimefunItem.getByItem(input);
+            if (inputItem == null || !GastroStacks.CHEF_ANDROID.getItemId().equals(inputItem.getId())) {
+                Gastronomicon.sendMessage(player, "&e需要在左侧栏位放置厨师机器人");
+                return false;
+            }
 
             final ItemStack foodItem = menu.getItemInSlot(FOOD_SLOT);
             if (foodItem == null) {
