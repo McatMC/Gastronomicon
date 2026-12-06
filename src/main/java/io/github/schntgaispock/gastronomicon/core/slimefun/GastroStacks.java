@@ -355,16 +355,16 @@ public class GastroStacks {
         "GN_MULTI_STOVE",
         Material.BLAST_FURNACE,
         "多用炉",
-        LoreBuilder.powerBuffer(1024),
-        LoreBuilder.power(64, " 每次合成"));
+        LoreBuilder.powerBuffer(256),
+        LoreBuilder.power(16, " 每次合成"));
 
     public static final SlimefunItemStack REFRIGERATOR = ThemedItemStack.of(
         GastroTheme.MECHANICAL,
         "GN_REFRIDGERATOR",
         Material.IRON_BLOCK,
         "冰箱",
-        LoreBuilder.powerBuffer(1024),
-        LoreBuilder.power(64, " 每次合成"));
+        LoreBuilder.powerBuffer(256),
+        LoreBuilder.power(16, " 每次合成"));
 
     public static final SlimefunItemStack MILL = ThemedItemStack.of(
         GastroTheme.MECHANICAL,
@@ -434,7 +434,7 @@ public class GastroStacks {
         "电动厨房",
         LoreBuilder.machine(MachineTier.END_GAME, MachineType.MACHINE),
         LoreBuilder.powerBuffer(256),
-        LoreBuilder.powerPerSecond(16),
+        LoreBuilder.powerPerSecond(32),
         LoreBuilder.speed(1));
 
     public static final SlimefunItemStack ELECTRIC_KITCHEN_II = ThemedItemStack.of(
@@ -444,7 +444,7 @@ public class GastroStacks {
         "电动厨房 &7- &eII",
         LoreBuilder.machine(MachineTier.END_GAME, MachineType.MACHINE),
         LoreBuilder.powerBuffer(1024),
-        LoreBuilder.powerPerSecond(64),
+        LoreBuilder.powerPerSecond(128),
         LoreBuilder.speed(3));
 
     public static final SlimefunItemStack ELECTRIC_KITCHEN_III = ThemedItemStack.of(
@@ -454,7 +454,7 @@ public class GastroStacks {
         "电动厨房 &7- &eIII",
         LoreBuilder.machine(MachineTier.END_GAME, MachineType.MACHINE),
         LoreBuilder.powerBuffer(4096),
-        LoreBuilder.powerPerSecond(256),
+        LoreBuilder.powerPerSecond(512),
         LoreBuilder.speed(10));
 
     // ---- Raw Ingredients ----

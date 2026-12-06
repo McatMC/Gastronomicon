@@ -38,10 +38,12 @@ import io.github.thebusybiscuit.slimefun4.libraries.dough.items.CustomItemStack;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import io.github.thebusybiscuit.slimefun4.utils.ChestMenuUtils;
 import lombok.Getter;
+import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
 import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ClickAction;
 import me.mrCookieSlime.CSCoreLibPlugin.general.Inventory.ChestMenu.AdvancedMenuClickHandler;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
+import me.mrCookieSlime.Slimefun.Objects.handlers.BlockTicker;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
 import me.mrCookieSlime.Slimefun.api.inventory.DirtyChestMenu;
@@ -78,6 +80,22 @@ public class ElectricKitchen extends AContainer {
         setEnergyConsumption(energyConsumption);
         setProcessingSpeed(speed);
         machineProcessor.setProgressBar(progressBar);
+    }
+
+    @Override
+    public void preRegister() {
+        addItemHandler(new BlockTicker() {
+            @Override
+            public void tick(Block b, SlimefunItem item, Config data) {
+                ElectricKitchen.this.tick(b);
+            }
+
+            @Override
+            public boolean isSynchronized() {
+                // Keep input consumption and whole-output checks together with menu clicks.
+                return true;
+            }
+        });
     }
 
     @Override
@@ -245,7 +263,7 @@ public class ElectricKitchen extends AContainer {
         for (final var pair : found.entries()) {
             if (pair.first() == null) continue;
             ItemUtil.getEmptyContainer(menu.getItemInSlot(pair.first()).getType()).ifPresent(mat -> {
-                outputs.add(new ItemStack(mat));
+                outputs.add(new ItemStack(mat, pair.second()));
             });
         }
         if (!Slimefun.getItemStackService().fitAll(menu.toInventory(), outputs.toArray(ItemStack[]::new),
@@ -277,6 +295,11 @@ public class ElectricKitchen extends AContainer {
         CraftingOperation currentOperation = getMachineProcessor().getOperation(b);
 
         if (currentOperation != null) {
+            if (currentOperation.isFinished() && !Slimefun.getItemStackService().fitAll(inv.toInventory(),
+                currentOperation.getResults(), InventoryContext.MACHINE_OUTPUT, getOutputSlots())) {
+                inv.replaceExistingItem(STATUS_SLOT, MenuBlock.NO_ROOM_ITEM);
+                return;
+            }
             if (takeCharge(b.getLocation())) {
                 if (!currentOperation.isFinished()) {
                     getMachineProcessor().updateProgressBar(inv, STATUS_SLOT, currentOperation);

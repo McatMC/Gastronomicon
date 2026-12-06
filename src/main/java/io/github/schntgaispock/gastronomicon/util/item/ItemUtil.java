@@ -108,7 +108,7 @@ public class ItemUtil {
             if (replaceConsumables) {
                 final Optional<Material> container = getEmptyContainer(item.getType());
                 if (container.isPresent()) {
-                    item.setAmount(0);
+                    item.setAmount(Math.max(0, item.getAmount() - amount));
                     return container;
                 }
             }
