@@ -38,7 +38,7 @@ public class NumberUtil {
         if (f == c)
             return f;
 
-        return flip(x - f) ? f : c;
+        return flip(x - f) ? c : f;
     }
 
     public static double roundToPrecision(double x, int precision) {

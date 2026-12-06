@@ -8,7 +8,7 @@ disable-exotic-garden-recipes: false
 # 是否禁用向动力科技(DynaTech)的培育仓添加美食家(Gastronomicon)的植物。
 disable-dynatech-integration: true
 
-# 制作完美食物的几率 (0-1)
+# 完美食物概率上限 (0-1)：当前概率为此前完成次数 / 864，上限 0.25 时 216 次达到。
 perfect-food-max-chance: 0.25
 
 # 训练厨师机器人所需的食物熟练度，以及计入玩家档案所需的食物熟练度

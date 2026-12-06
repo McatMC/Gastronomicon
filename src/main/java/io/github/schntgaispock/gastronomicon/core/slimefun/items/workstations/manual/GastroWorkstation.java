@@ -14,7 +14,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import io.github.mooy1.infinitylib.core.AddonConfig;
@@ -28,7 +27,6 @@ import io.github.schntgaispock.gastronomicon.core.slimefun.GastroGroups;
 import io.github.schntgaispock.gastronomicon.core.slimefun.GastroStacks;
 import io.github.schntgaispock.gastronomicon.core.slimefun.recipes.GastroRecipeType;
 import io.github.schntgaispock.gastronomicon.util.NumberUtil;
-import io.github.schntgaispock.gastronomicon.util.RecipeUtil;
 import io.github.schntgaispock.gastronomicon.util.collections.Pair;
 import io.github.schntgaispock.gastronomicon.util.item.ItemUtil;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
@@ -190,10 +188,8 @@ public abstract class GastroWorkstation extends MenuBlock {
                 // Add 1 to proficiency
                 playerData.set(proficiencyPath, proficiency + 1);
 
-                final double perfectProbabilityMultipliers = 1;
-                final double perfectProbability = NumberUtil.clamp(
-                    NumberUtil.clamp(0, proficiency / 864, 0.25) * perfectProbabilityMultipliers,
-                    0, 1);
+                final double perfectProbability = perfectFoodProbability(proficiency,
+                    Gastronomicon.config().getDouble("perfect-food-max-chance"));
 
                 output = recipeOutputs[NumberUtil.randomRound(perfectProbability)];
                 toReturn = Arrays.copyOfRange(recipeOutputs, 2, recipeOutputs.length);
@@ -207,7 +203,11 @@ public abstract class GastroWorkstation extends MenuBlock {
                 final ItemStack i = menu.getItemInSlot(s);
                 if (i != null)
                     ItemUtil.consumeItem(i, 1, true).ifPresent(mat -> {
-                        player.getOpenInventory().getTopInventory().setItem(s, new ItemStack(mat));
+                        if (i.getAmount() == 0) {
+                            menu.replaceExistingItem(s, new ItemStack(mat));
+                        } else {
+                            ItemUtil.giveItems(player, new ItemStack(mat));
+                        }
                     });
             });
             for (final int containerSlot : getContainerSlots()) {
@@ -219,28 +219,17 @@ public abstract class GastroWorkstation extends MenuBlock {
                 }
             }
 
-            // Place the result in the inventory
-            final Inventory inv = player.getOpenInventory().getTopInventory();
-
-            for (final int outputSlot : getOutputSlots()) {
-                final ItemStack currentlyInOutput = inv.getItem(outputSlot);
-
-                if (currentlyInOutput == null || currentlyInOutput.getType() == Material.AIR) {
-                    inv.setItem(outputSlot, output.clone());
-                    break;
-                } else if (RecipeUtil.recipeHash(output) == RecipeUtil.recipeHash(currentlyInOutput)) {
-                    if (currentlyInOutput.getMaxStackSize() == currentlyInOutput.getAmount()) {
-                        continue;
-                    } else {
-                        currentlyInOutput.add();
-                        break;
-                    }
-                }
-            }
+            // Keep the whole recipe amount when stacking into an existing output.
+            menu.pushItem(output.clone(), getOutputSlots());
             ItemUtil.giveItems(player, toReturn);
             return false;
         });
 
+    }
+
+    static double perfectFoodProbability(int proficiency, double maxChance) {
+        // 保留原每 864 次对应 1.0 概率的成长斜率；默认 0.25 上限在 216 次达到。
+        return NumberUtil.clamp(proficiency / 864.0, 0, NumberUtil.clamp(maxChance, 0, 1));
     }
 
     /**
