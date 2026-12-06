@@ -1,0 +1,11 @@
+name: CropHarvestCheck
+version: '20261204'
+main: top.miaomc.lab.CropHarvestCheck
+api-version: '1.21'
+depend: [Slimefun, Gastronomicon]
+commands:
+  tgcropcheck:
+    permission: cropcheck.admin
+permissions:
+  cropcheck.admin:
+    default: op

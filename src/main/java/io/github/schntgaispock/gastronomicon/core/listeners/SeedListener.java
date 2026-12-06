@@ -14,6 +14,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Directional;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockGrowEvent;
@@ -80,7 +81,7 @@ public class SeedListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onCropDestroy(BlockDestroyEvent e) {
         final Block b = e.getBlock();
         final AbstractSeed seed = getGastroSeed(b);
@@ -93,7 +94,7 @@ public class SeedListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onLiquidCropDestroy(BlockFromToEvent e) {
         final Block b = e.getToBlock();
         final AbstractSeed seed = getGastroSeed(b);
@@ -101,8 +102,8 @@ public class SeedListener implements Listener {
         if (seed != null) {
             e.setCancelled(true); // too bad there is no way to cancel drops!
             b.getWorld().playSound(b.getLocation(), Sound.BLOCK_CROP_BREAK, SoundCategory.BLOCKS, 1, 1);
-            seed.getHarvestDrops(e.getBlock().getState(), new ItemStack(Material.AIR), false).forEach(
-                drop -> e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation(), drop));
+            seed.getHarvestDrops(b.getState(), new ItemStack(Material.AIR), false).forEach(
+                drop -> b.getWorld().dropItemNaturally(b.getLocation(), drop));
             b.setType(Material.AIR);
             Slimefun.getDatabaseManager().getBlockDataController().removeBlock(b.getLocation());
         }
